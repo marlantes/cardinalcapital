@@ -331,6 +331,25 @@
   .thumb[aria-selected="true"] { opacity: 1; border-color: var(--brass); }
   .thumb:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 
+  /* references: the cards are built from the sealed manifest, so no name or contact is in this file */
+  .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; list-style: none; }
+  .person {
+    display: flex; flex-direction: column;
+    padding: 1.4rem 1.5rem 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(5,13,24,0.4);
+    overflow-wrap: anywhere;
+  }
+  .person .who { font-weight: 500; font-size: 1.05rem; letter-spacing: 0.01em; }
+  .person .what { margin-top: 0.25rem; font-size: 0.85rem; line-height: 1.5; color: #9AA7B8; }
+  .person .how { margin: 0.9rem 0 1.2rem; font-size: 0.9rem; line-height: 1.55; }
+  .person .reach { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--hair); display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; font-size: 0.88rem; }
+  .person .reach a { color: var(--brass); text-decoration: none; border-bottom: 1px solid rgba(214,168,92,0.35); transition: border-color 0.25s ease; }
+  .person .reach a:hover, .person .reach a:focus-visible { border-bottom-color: var(--brass); }
+  .person .reach a:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+  .person .reach span { color: #9AA7B8; line-height: 1.5; }
+
   /* close */
   .close { margin-top: clamp(3.5rem, 9vw, 6rem); text-align: center; }
   .close .rule { margin-bottom: 2rem; }
@@ -469,6 +488,11 @@
         </button>
       </div>
       <div class="thumbs" id="thumbs" role="tablist" aria-label="Slides"></div>
+    </section>
+
+    <section class="block" aria-labelledby="people-label" id="people-block" hidden>
+      <div class="head"><h2 class="kicker" id="people-label"></h2></div>
+      <ul class="people" id="people"></ul>
     </section>
 
     <section class="close">
@@ -658,6 +682,7 @@
 
       if (m.video) setupVideo(m.video, key);
       if (m.deck && m.deck.slides && m.deck.slides.length) setupDeck(m.deck, key);
+      if (m.references && m.references.people.length) setupPeople(m.references);
       if (m.sendoff) setupSendoff(m.sendoff, key);
     }
 
@@ -670,6 +695,37 @@
         $('close-rule').hidden = true;
         if (item.label) { $('sendoff-label').textContent = item.label; $('sendoff-label').hidden = false; }
       } catch (e) { /* keep the compass */ }
+    }
+
+    /* ----------------------------------------------------- references */
+
+    function setupPeople(refs) {
+      $('people-block').hidden = false;
+      $('people-label').textContent = refs.label;
+      const add = (parent, tag, cls, value) => {
+        if (!value) return null;
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        el.textContent = value;
+        parent.appendChild(el);
+        return el;
+      };
+      for (const p of refs.people) {
+        const card = document.createElement('li');
+        card.className = 'person';
+        add(card, 'span', 'who', p.name);
+        add(card, 'span', 'what', [p.title, p.firm].filter(Boolean).join(', '));
+        add(card, 'p', 'how', p.relationship);
+        const reach = document.createElement('div');
+        reach.className = 'reach';
+        const mail = add(reach, 'a', '', p.email);
+        if (mail) mail.href = 'mailto:' + p.email;
+        const tel = add(reach, 'a', '', p.phone);
+        if (tel) tel.href = 'tel:' + p.phone.replace(/[^0-9+]/g, '');
+        add(reach, 'span', '', p.reach);
+        if (reach.childNodes.length) card.appendChild(reach);
+        $('people').appendChild(card);
+      }
     }
 
     /* ---------------------------------------------------------- video */

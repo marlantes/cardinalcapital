@@ -13,6 +13,8 @@
  *   node prospect/_seal/seal.mjs            reads prospect/_private/password.txt
  *   PROSPECT_PASSWORD='...' node prospect/_seal/seal.mjs
  *
+ * Add --draft to seal placeholder references, for a local preview only.
+ *
  * Reads   prospect/_private/config.json and the files it names (gitignored).
  * Writes  prospect/vault/lock.json   public: KDF salt and the manifest's name
  *         prospect/vault/*.bin       ciphertext only
@@ -169,7 +171,22 @@ async function main() {
     video: null,
     deck: { label: config.deckLabel || 'From the deck', slides: [] },
     welcome: null,
+    references: null,
   };
+
+  // Names and contact details stay inside the sealed manifest; there is no separate file.
+  const refs = config.references;
+  if (refs && refs.people && refs.people.length) {
+    const drafts = refs.people.filter((p) => Object.values(p).some((x) => /[[\]]/.test(String(x))));
+    if (drafts.length && !process.argv.includes('--draft')) {
+      fail(`${drafts.length} reference(s) still have [placeholder] text. Fill them in, or pass --draft for a local preview.`);
+    }
+    const fields = ['name', 'title', 'firm', 'relationship', 'email', 'phone', 'reach'];
+    manifest.references = {
+      label: refs.label || 'References',
+      people: refs.people.map((p) => Object.fromEntries(fields.filter((f) => p[f]).map((f) => [f, p[f]]))),
+    };
+  }
 
   // An animation played once when the password opens the page. It is sealed like the
   // rest, so the public page holds only a generic stage for it.
