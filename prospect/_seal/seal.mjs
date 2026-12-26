@@ -194,7 +194,7 @@ async function main() {
     };
   }
 
-  // Where the opened page reports visits. Leave insights.url empty to count nothing.
+  // The visit log the opened page reports to. Leave insights.url empty to record nothing.
   if (config.insights && config.insights.url) {
     const local = /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(config.insights.url) && process.argv.includes('--draft');
     if (!local && !config.insights.url.startsWith('https://')) fail('insights.url must start with https://');
@@ -246,7 +246,7 @@ async function main() {
   }
 
   const total = [...keep].reduce((n, f) => n + fs.statSync(path.join(VAULT, f)).size, 0);
-  console.log(`sealed ${manifest.deck.slides.length} slides${manifest.video ? ` and a ${manifest.video.kind} video` : ''}${manifest.welcome ? ', with a welcome' : ''}${manifest.references ? `, ${manifest.references.people.length} references` : ''}; visit counts ${manifest.insights ? 'on' : 'off'}`);
+  console.log(`sealed ${manifest.deck.slides.length} slides${manifest.video ? ` and a ${manifest.video.kind} video` : ''}${manifest.welcome ? ', with a welcome' : ''}${manifest.references ? `, ${manifest.references.people.length} references` : ''}; visit log ${manifest.insights ? 'on' : 'off'}`);
   console.log(`vault: ${keep.size} files, ${(total / 1048576).toFixed(1)} MB; ${written} newly encrypted, ${removed} removed; salt ${reused ? 'kept' : 'new'}`);
   // The part after # never leaves the browser: it is not sent to GitHub or logged.
   console.log(`link:  ${config.site || 'https://cardinalcapital.xyz'}/prospect/#${encodeURIComponent(password.trim())}`);

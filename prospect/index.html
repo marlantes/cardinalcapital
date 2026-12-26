@@ -582,33 +582,59 @@
       return URL.createObjectURL(new Blob([plain], { type: item.type }));
     }
 
-    /* Visit counts. The collector's address is sealed with everything else, so only a page
-       that has been opened can report. A report is one image request that carries an event
-       name ("slide-04"), never the password or any words from the page. Nothing runs here
-       that we did not write, because a third-party script could read the decrypted page.
-       Opening /prospect/?uncounted once keeps this browser out of the counts. */
+    /* Visit log. Its address is sealed with everything else, so only a page that has been
+       opened can report. A report carries the link's label, an event name ("slide-04"),
+       the seconds spent so far, a random number for this visit and whether this browser
+       has been here before. It never carries the password or any words from the page.
+       It is Cardinal's own log and there is no third-party script, because one could read
+       the decrypted page. Opening /prospect/?uncounted once keeps this browser out. */
     let note = () => {};
 
     function setupInsights(cfg, tag) {
-      const seen = new Set();
+      const get = (box, k) => { try { return box.getItem(STORE + k); } catch (e) { return null; } };
+      const put = (box, k, v) => { try { box.setItem(STORE + k, v); } catch (e) { /* private mode */ } };
+      const local = (() => { try { return localStorage; } catch (e) { return null; } })();
+      const tab = (() => { try { return sessionStorage; } catch (e) { return null; } })();
+
+      // A reload carries on the same visit. Coming back after half an hour, or through a
+      // link with another label, starts a new one.
+      let was = null;
+      try { was = JSON.parse(get(tab, '-visit')); } catch (e) {}
+      if (!was || was.tag !== tag || Date.now() - was.at > 30 * 60e3) {
+        const id = [...crypto.getRandomValues(new Uint8Array(10))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        was = { id, tag, secs: 0, back: get(local, '-been') ? 1 : 0 };
+      }
+      put(local, '-been', '1');
+
+      const once = new Set();
       note = (event) => {
-        if (seen.has(event)) return;
-        seen.add(event);
-        const q = new URLSearchParams({ p: [cfg.label, tag, event].filter(Boolean).join('/'), e: 'true', rnd: Math.random().toString(36).slice(2) });
-        const img = new Image();
-        img.referrerPolicy = 'no-referrer';
-        img.src = cfg.url + '?' + q;
+        if (event !== 'time' && event !== 'left') {
+          if (once.has(event)) return;
+          once.add(event);
+        }
+        was.at = Date.now();
+        put(tab, '-visit', JSON.stringify(was));
+        const q = new URLSearchParams({ p: [cfg.label, tag, event].filter(Boolean).join('/'), v: was.id, s: was.secs, r: was.back });
+        fetch(cfg.url + '?' + q, { mode: 'no-cors', keepalive: true, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => {});
       };
       note('opened');
-      // Reading time, counted only while the tab is in view.
-      let secs = 0;
-      const marks = { 60: 'read-1-min', 180: 'read-3-min', 600: 'read-10-min' };
-      const clock = setInterval(() => {
+
+      // Time is counted only while the tab is in view.
+      setInterval(() => {
         if (document.hidden) return;
-        secs += 5;
-        if (marks[secs]) note(marks[secs]);
-        if (secs >= 600) clearInterval(clock);
-      }, 5000);
+        was.secs += 1;
+        if (was.secs % 20 === 0 && was.secs <= 3600) note('time');
+      }, 1000);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) note('left'); });
+
+      // The slide on show counts once the deck has been scrolled into view.
+      const seen = new IntersectionObserver((list) => list.forEach((x) => {
+        if (!x.isIntersecting) return;
+        if (x.target.id === 'people-block') note('references');
+        else if ($('counter').textContent) note('slide-' + $('counter').textContent.slice(0, 2));
+      }), { threshold: 0.4 });
+      seen.observe($('deck'));
+      seen.observe($('people-block'));
     }
 
     function uncounted() {
