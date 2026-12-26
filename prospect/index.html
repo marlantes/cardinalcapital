@@ -343,8 +343,12 @@
   }
   .person .who { font-weight: 500; font-size: 1.05rem; letter-spacing: 0.01em; }
   .person .what { margin-top: 0.25rem; font-size: 0.85rem; line-height: 1.5; color: #9AA7B8; }
-  .person .how { margin: 0.9rem 0 1.2rem; font-size: 0.9rem; line-height: 1.55; }
-  .person .reach { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--hair); display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; font-size: 0.88rem; }
+  .person .how { margin-top: 0.9rem; font-size: 0.9rem; line-height: 1.55; }
+  .person .known { margin-top: 0.9rem; list-style: none; font-size: 0.85rem; line-height: 1.5; color: #B9C2CE; }
+  .person .known li { position: relative; padding-left: 1rem; }
+  .person .known li + li { margin-top: 0.4rem; }
+  .person .known li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 5px; height: 1px; background: var(--brass); }
+  .person .reach { margin-top: auto; padding-top: 1.2rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; font-size: 0.88rem; }
   .person .reach a { color: var(--brass); text-decoration: none; border-bottom: 1px solid rgba(214,168,92,0.35); transition: border-color 0.25s ease; }
   .person .reach a:hover, .person .reach a:focus-visible { border-bottom-color: var(--brass); }
   .person .reach a:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
@@ -577,6 +581,42 @@
       return URL.createObjectURL(new Blob([plain], { type: item.type }));
     }
 
+    /* Visit counts. The collector's address is sealed with everything else, so only a page
+       that has been opened can report. A report is one image request that carries an event
+       name ("slide-04"), never the password or any words from the page. Nothing runs here
+       that we did not write, because a third-party script could read the decrypted page.
+       Opening /prospect/?uncounted once keeps this browser out of the counts. */
+    let note = () => {};
+
+    function setupInsights(cfg, tag) {
+      const seen = new Set();
+      note = (event) => {
+        if (seen.has(event)) return;
+        seen.add(event);
+        const q = new URLSearchParams({ p: [cfg.label, tag, event].filter(Boolean).join('/'), e: 'true', rnd: Math.random().toString(36).slice(2) });
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.src = cfg.url + '?' + q;
+      };
+      note('opened');
+      // Reading time, counted only while the tab is in view.
+      let secs = 0;
+      const marks = { 60: 'read-1-min', 180: 'read-3-min', 600: 'read-10-min' };
+      const clock = setInterval(() => {
+        if (document.hidden) return;
+        secs += 5;
+        if (marks[secs]) note(marks[secs]);
+        if (secs >= 600) clearInterval(clock);
+      }, 5000);
+    }
+
+    function uncounted() {
+      try {
+        if (new URLSearchParams(location.search).has('uncounted')) localStorage.setItem(STORE + '-uncounted', '1');
+        return localStorage.getItem(STORE + '-uncounted') === '1';
+      } catch (e) { return false; }
+    }
+
     function say(msg) {
       miss.textContent = msg;
       miss.classList.add('show');
@@ -593,7 +633,10 @@
     // quiet: no error messages (a link or a reload tries first). greet: play the welcome.
     async function unlock(secret, { quiet = false, greet = false } = {}) {
       if (!window.crypto || !crypto.subtle) { say('This page needs a secure connection.'); return false; }
-      const s = norm(secret);
+      // A link may end in ~tag, which only labels the visit: #password~tag
+      const [word, rawTag] = String(secret || '').split('~');
+      const s = norm(word);
+      const tag = norm(rawTag).slice(0, 24);
       if (!s) { if (!quiet) refuse('Enter the password.'); return false; }
       form.classList.add('busy');
       pw.disabled = true;
@@ -611,7 +654,8 @@
           }
           throw e;
         }
-        try { sessionStorage.setItem(STORE, s); } catch (e) { /* private mode: they will be asked again */ }
+        try { sessionStorage.setItem(STORE, tag ? s + '~' + tag : s); } catch (e) { /* private mode: they will be asked again */ }
+        if (manifest.insights && !uncounted()) setupInsights(manifest.insights, tag);
         show(manifest, key, { quiet, greet });
         return true;
       } catch (e) {
@@ -676,8 +720,10 @@
       text('signature', m.signature);
       text('role', m.role);
       text('footer', m.footer);
-      if (m.email) $('mail').href = 'mailto:' + m.email + '?subject=Cardinal';
-      else $('mail').hidden = true;
+      if (m.email) {
+        $('mail').href = 'mailto:' + m.email + '?subject=Cardinal';
+        $('mail').addEventListener('click', () => note('email'));
+      } else $('mail').hidden = true;
       if (m.site) { $('site').href = m.site; $('site').textContent = m.site.replace(/^https?:\/\//, ''); }
 
       if (m.video) setupVideo(m.video, key);
@@ -710,22 +756,34 @@
         parent.appendChild(el);
         return el;
       };
-      for (const p of refs.people) {
+      refs.people.forEach((p, n) => {
         const card = document.createElement('li');
         card.className = 'person';
         add(card, 'span', 'who', p.name);
         add(card, 'span', 'what', [p.title, p.firm].filter(Boolean).join(', '));
         add(card, 'p', 'how', p.relationship);
+        if (p.highlights && p.highlights.length) {
+          const known = document.createElement('ul');
+          known.className = 'known';
+          p.highlights.forEach((h) => add(known, 'li', '', h));
+          card.appendChild(known);
+        }
         const reach = document.createElement('div');
         reach.className = 'reach';
         const mail = add(reach, 'a', '', p.email);
-        if (mail) mail.href = 'mailto:' + p.email;
+        if (mail) {
+          mail.href = 'mailto:' + p.email;
+          mail.addEventListener('click', () => note(`reference-${n + 1}-email`));
+        }
         const tel = add(reach, 'a', '', p.phone);
-        if (tel) tel.href = 'tel:' + p.phone.replace(/[^0-9+]/g, '');
+        if (tel) {
+          tel.href = 'tel:' + p.phone.replace(/[^0-9+]/g, '');
+          tel.addEventListener('click', () => note(`reference-${n + 1}-phone`));
+        }
         add(reach, 'span', '', p.reach);
         if (reach.childNodes.length) card.appendChild(reach);
         $('people').appendChild(card);
-      }
+      });
     }
 
     /* ---------------------------------------------------------- video */
@@ -777,6 +835,9 @@
         el.playsInline = true;
         el.preload = 'auto';
         if ($('poster').src) el.poster = $('poster').src;
+        el.addEventListener('playing', () => note('video-played'));
+        el.addEventListener('timeupdate', () => { if (el.duration && el.currentTime > el.duration / 2) note('video-half'); });
+        el.addEventListener('ended', () => note('video-finished'));
         el.addEventListener('loadedmetadata', () => { if (!$('dur').textContent) $('dur').textContent = fmtTime(el.duration); });
         player.insertBefore(el, player.firstChild);
         player.classList.add('playing');
@@ -857,6 +918,7 @@
         const to = Math.max(0, Math.min(slides.length - 1, n));
         if (to === i && layers[front].src) return;
         i = to;
+        note('slide-' + pad(i + 1));
         paint();
       }
 

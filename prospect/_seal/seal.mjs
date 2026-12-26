@@ -111,6 +111,7 @@ async function main() {
   const pwFile = path.join(PRIVATE, 'password.txt');
   if (!password && fs.existsSync(pwFile)) password = fs.readFileSync(pwFile, 'utf8').trim();
   if (!password) fail('no password: set PROSPECT_PASSWORD or write prospect/_private/password.txt');
+  if (password.includes('~')) fail('the password cannot contain ~, which starts the visit label in a link');
   const key = norm(password);
   if (key.length < 8) fail('password is too short once spaces and punctuation are dropped (8+ letters or digits)');
   // A short or guessable word is a choice, not an error: it keeps out search engines and
@@ -172,6 +173,7 @@ async function main() {
     deck: { label: config.deckLabel || 'From the deck', slides: [] },
     welcome: null,
     references: null,
+    insights: null,
   };
 
   // Names and contact details stay inside the sealed manifest; there is no separate file.
@@ -181,11 +183,22 @@ async function main() {
     if (drafts.length && !process.argv.includes('--draft')) {
       fail(`${drafts.length} reference(s) still have [placeholder] text. Fill them in, or pass --draft for a local preview.`);
     }
-    const fields = ['name', 'title', 'firm', 'relationship', 'email', 'phone', 'reach'];
+    const waiting = refs.people.filter((p) => p.agreed !== true).length;
+    if (waiting && !process.argv.includes('--draft')) {
+      fail(`${waiting} reference(s) are not marked "agreed": true. Ask them first, or pass --draft for a local preview.`);
+    }
+    const fields = ['name', 'title', 'firm', 'relationship', 'highlights', 'email', 'phone', 'reach'];
     manifest.references = {
       label: refs.label || 'References',
       people: refs.people.map((p) => Object.fromEntries(fields.filter((f) => p[f]).map((f) => [f, p[f]]))),
     };
+  }
+
+  // Where the opened page reports visits. Leave insights.url empty to count nothing.
+  if (config.insights && config.insights.url) {
+    const local = /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(config.insights.url) && process.argv.includes('--draft');
+    if (!local && !config.insights.url.startsWith('https://')) fail('insights.url must start with https://');
+    manifest.insights = { url: config.insights.url, label: config.insights.label || 'prospect' };
   }
 
   // An animation played once when the password opens the page. It is sealed like the
@@ -233,7 +246,7 @@ async function main() {
   }
 
   const total = [...keep].reduce((n, f) => n + fs.statSync(path.join(VAULT, f)).size, 0);
-  console.log(`sealed ${manifest.deck.slides.length} slides${manifest.video ? ` and a ${manifest.video.kind} video` : ''}${manifest.welcome ? ', with a welcome' : ''}`);
+  console.log(`sealed ${manifest.deck.slides.length} slides${manifest.video ? ` and a ${manifest.video.kind} video` : ''}${manifest.welcome ? ', with a welcome' : ''}${manifest.references ? `, ${manifest.references.people.length} references` : ''}; visit counts ${manifest.insights ? 'on' : 'off'}`);
   console.log(`vault: ${keep.size} files, ${(total / 1048576).toFixed(1)} MB; ${written} newly encrypted, ${removed} removed; salt ${reused ? 'kept' : 'new'}`);
   // The part after # never leaves the browser: it is not sent to GitHub or logged.
   console.log(`link:  ${config.site || 'https://cardinalcapital.xyz'}/prospect/#${encodeURIComponent(password.trim())}`);
