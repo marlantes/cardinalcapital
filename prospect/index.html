@@ -332,7 +332,8 @@
   .thumb:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 
   /* references: the cards are built from the sealed manifest, so no name or contact is in this file */
-  .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; list-style: none; }
+  .people { display: grid; gap: 1rem; list-style: none; }
+  @media (min-width: 800px) { .people { grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr)); } }
   .person {
     display: flex; flex-direction: column;
     padding: 1.4rem 1.5rem 1.5rem;
