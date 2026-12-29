@@ -294,8 +294,12 @@
   .edge:disabled { opacity: 0 !important; pointer-events: none; }
   .edge:focus-visible, .full:focus-visible { opacity: 1; outline: 2px solid var(--brass); outline-offset: 2px; }
   @media (hover: none) {
-    .edge { opacity: 0.92; width: 2.3rem; height: 2.3rem; }
-    .edge.prev { left: 0.5rem; } .edge.next { right: 0.5rem; }
+    /* No hover on touch, so the arrows are always on: keep them below the slide, off its text. */
+    .deck { overflow: visible; margin-bottom: 3.3rem; }
+    .deck .slide { border-radius: 11px; }
+    .edge { opacity: 0.92; width: 2.4rem; height: 2.4rem; top: calc(100% + 0.6rem); transform: none; }
+    .edge.prev { left: 0; } .edge.next { right: 0; }
+    .deck:fullscreen .edge { top: auto; bottom: 0.6rem; } .deck:fullscreen .edge.prev { left: 0.6rem; } .deck:fullscreen .edge.next { right: 0.6rem; }
   }
 
   .deck:fullscreen { background: #000; border: 0; border-radius: 0; box-shadow: none; }
@@ -343,6 +347,9 @@
     overflow-wrap: anywhere;
   }
   .person .who { font-weight: 500; font-size: 1.05rem; letter-spacing: 0.01em; }
+  .person a.who { align-self: flex-start; color: inherit; text-decoration: none; border-bottom: 1px solid rgba(214,168,92,0.5); transition: border-color 0.25s ease; }
+  .person a.who:hover, .person a.who:focus-visible { border-bottom-color: var(--brass); }
+  .person a.who:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
   .person .what { margin-top: 0.25rem; font-size: 0.85rem; line-height: 1.5; color: #9AA7B8; }
   .person .how { margin-top: 0.9rem; font-size: 0.9rem; line-height: 1.55; }
   .person .known { margin-top: 0.9rem; list-style: none; font-size: 0.85rem; line-height: 1.5; color: #B9C2CE; }
@@ -786,7 +793,8 @@
       refs.people.forEach((p, n) => {
         const card = document.createElement('li');
         card.className = 'person';
-        add(card, 'span', 'who', p.name);
+        const who = add(card, p.link ? 'a' : 'span', 'who', p.name);
+        if (p.link) { who.href = p.link; who.target = '_blank'; who.rel = 'noopener noreferrer'; }
         add(card, 'span', 'what', [p.title, p.firm].filter(Boolean).join(', '));
         add(card, 'p', 'how', p.relationship);
         if (p.highlights && p.highlights.length) {

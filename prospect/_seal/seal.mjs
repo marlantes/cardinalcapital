@@ -187,7 +187,8 @@ async function main() {
     if (waiting && !process.argv.includes('--draft')) {
       fail(`${waiting} reference(s) are not marked "agreed": true. Ask them first, or pass --draft for a local preview.`);
     }
-    const fields = ['name', 'title', 'firm', 'relationship', 'highlights', 'email', 'phone', 'reach'];
+    if (refs.people.some((p) => p.link && !p.link.startsWith('https://'))) fail('a reference link must start with https://');
+    const fields = ['name', 'link', 'title', 'firm', 'relationship', 'highlights', 'email', 'phone', 'reach'];
     manifest.references = {
       label: refs.label || 'References',
       people: refs.people.map((p) => Object.fromEntries(fields.filter((f) => p[f]).map((f) => [f, p[f]]))),
