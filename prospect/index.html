@@ -380,6 +380,11 @@
   .sendoff { width: min(15.5rem, 60vw); margin: 0 auto 1.4rem; }
   .sendoff > svg { width: 100%; height: auto; display: block; overflow: visible; }
   .sendoff-label { margin: 1.2rem 0 1.5rem; }
+  /* a quieter second line, with the address spelled out; it takes the place of the Email link */
+  .close .aside { margin: 0.9rem auto 0; max-width: 40ch; font-size: 0.95rem; line-height: 1.6; color: var(--slate); text-wrap: balance; }
+  .close .aside a { color: var(--brass); white-space: nowrap; text-decoration: none; border-bottom: 1px solid rgba(214,168,92,0.35); transition: border-color 0.25s ease; }
+  .close .aside a:hover { border-bottom-color: var(--brass); }
+  .close .aside a:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
   .sig { margin-top: 1.6rem; display: flex; flex-direction: column; gap: 0.25rem; }
   .sig .who { font-weight: 500; letter-spacing: 0.02em; }
   .sig .what { font-size: 0.85rem; color: var(--slate); }
@@ -514,6 +519,7 @@
       <div class="sendoff" id="sendoff" hidden></div>
       <p class="kicker sendoff-label" id="sendoff-label" hidden></p>
       <p class="say" id="closing"></p>
+      <p class="aside" id="closing-note" hidden></p>
       <div class="sig"><span class="who" id="signature"></span><span class="what" id="role"></span></div>
       <div class="links">
         <a id="mail" href="#">Email</a>
@@ -758,6 +764,15 @@
         $('mail').href = 'mailto:' + m.email + '?subject=Cardinal';
         $('mail').addEventListener('click', () => note('email'));
       } else $('mail').hidden = true;
+      if (m.closingNote) {
+        $('closing-note').textContent = m.closingNote;
+        $('closing-note').hidden = false;
+        if (m.email) {
+          const mail = $('mail');
+          mail.textContent = m.email;
+          $('closing-note').append(' ', mail);
+        }
+      }
       if (m.site) { $('site').href = m.site; $('site').textContent = m.site.replace(/^https?:\/\//, ''); }
 
       if (m.video) setupVideo(m.video, key);

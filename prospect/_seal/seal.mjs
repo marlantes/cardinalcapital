@@ -164,6 +164,7 @@ async function main() {
     sealed: new Date().toISOString().slice(0, 10),
     header: config.header,
     closing: config.closing,
+    closingNote: config.closingNote || null,
     signature: config.signature,
     role: config.role,
     email: config.email,
